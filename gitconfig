@@ -5,7 +5,6 @@
 
         editor = nano
         filemode = false
-        anw = !git diff -U0 -w --no-color -- \"$@\" | git apply --cached --ignore-whitespace --unidiff-zero "#"
         autocrlf = input
 
         # Treat spaces before tabs and all kinds of trailing whitespace as an error
@@ -32,14 +31,15 @@
 	log = true
 
 [push]
-	# Use the Git 1.x.x default to avoid errors on machines with old Git
-	# installations. To use `simple` instead, add this to your `~/.extra` file:
-	# `git config --global push.default simple`. See http://git.io/mMah-w.
-	default = matching
+	# Push only the current branch to its upstream (the default since Git 2.0)
+	default = simple
         # Make `git push` push relevant annotated tags when pushing branches out.
         followTags = true
 
 [alias]
+	# Stage only non-whitespace changes
+	anw = !git diff -U0 -w --no-color -- \"$@\" | git apply --cached --ignore-whitespace --unidiff-zero "#"
+
 	# View abbreviated SHA, description, and history graph of the latest 20 commits
 	l = log --pretty=oneline -n 20 --graph --abbrev-commit
 

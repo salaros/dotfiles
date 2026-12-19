@@ -40,12 +40,27 @@ fi
 
 # Starts SSH agent and all available loads identities
 # as a workaround for Bash running on WSL (Windows Subsystem for Linux)
-if [ -d "$HOME/.ssh" ] && [ $(ps ax | grep [s]sh-agent | wc -l) -le 5 ]; then
+if [ -d "$HOME/.ssh" ] && command -v ssh-agent > /dev/null 2>&1; then
   # Fix file permissions for SSH keys
-  chown $USER:$USER -R $HOME/.ssh > /dev/null 2>&1
   chmod 600 $HOME/.ssh/id_* > /dev/null 2>&1
   chmod 755 $HOME/.ssh/ > /dev/null 2>&1
 
-  # Start SSH agent
-  eval `ssh-agent` > /dev/null 2>&1 && ssh-add > /dev/null 2>&1;
+  # Reuse the agent started by an earlier shell, if it is still alive
+  # (ssh-add -l exits with 2 when no agent can be reached)
+  ssh_agent_env="$HOME/.ssh/agent.env"
+  ssh-add -l > /dev/null 2>&1
+  if [ $? -eq 2 ] && [ -r "$ssh_agent_env" ]; then
+    . "$ssh_agent_env" > /dev/null
+  fi
+
+  ssh-add -l > /dev/null 2>&1
+  case $? in
+    2) # No agent reachable: start one and remember it for later shells
+       (umask 077; ssh-agent > "$ssh_agent_env")
+       . "$ssh_agent_env" > /dev/null
+       ssh-add > /dev/null 2>&1 ;;
+    1) # Agent is running, but has no identities
+       ssh-add > /dev/null 2>&1 ;;
+  esac
+  unset ssh_agent_env
 fi
