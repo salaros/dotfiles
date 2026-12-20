@@ -45,7 +45,6 @@ done;
 
 
 # Backup all non-symlinked files in subfolders of ~/.config
-mkdir -pv $HOME/.config/autostart
 for folder in `find ./config/* -maxdepth 1 -type d`
 do
     dotfolder="$HOME/.config/$(basename $folder)"
@@ -59,6 +58,25 @@ do
     done
 done
 
+# Remove what earlier versions of this script installed and the repo no longer ships
+autostart="$HOME/.config/autostart"
+for dotfile in $HOME/.{devilspie,drirc,xbindkeysrc,xinputrc,xsession} $HOME/.config/gtk-3.0/gtk.css; do
+    # Only dangling symlinks pointing into this repo are ours to remove
+    if [ -L "$dotfile" ] && [ ! -e "$dotfile" ] && [[ "$(readlink "$dotfile")" == "$(pwd)"/* ]]; then
+        rm -fv "$dotfile"
+        # Devilspie was started at login only to apply the rules from that folder
+        if [ "$dotfile" = "$HOME/.devilspie" ] && grep -qsF "Exec=/usr/bin/devilspie" "$autostart/devilspie.desktop"; then
+            rm -fv "$autostart/devilspie.desktop"
+        fi
+    fi
+done
+for entry in headphones-fix gnome-wallpaper-changer; do
+    # Autostart entries whose script is gone from ~/.bin
+    if [ ! -e "$HOME/.bin/$entry" ] && grep -qsF "Exec=$HOME/.bin/$entry" "$autostart/$entry.desktop"; then
+        rm -fv "$autostart/$entry.desktop"
+    fi
+done
+
 printf "${white}[\u2713] Done!\n\n${nocolor}"
 
 # Install Bash-related files via symlinks
@@ -68,9 +86,9 @@ for file in $(pwd)/{aliases,exports,dircolors,bash_completion,bashrc,bash_prompt
 done;
 printf "${white}[\u2713] Done!\n\n${nocolor}"
 
-# Install screen, input and session-related stuff
-printf "${fawn}Screen, input and session-related stuff\n\n"
-for file in $(pwd)/{drirc,inputrc,screenrc,xbindkeysrc,xinputrc,xsession}; do
+# Install screen and input-related stuff
+printf "${fawn}Screen and input-related stuff\n\n"
+for file in $(pwd)/{inputrc,screenrc}; do
         ln -sfv "$file" "$HOME/.$(basename $file)"
 done;
 printf "${white}[\u2713] Done!\n\n${nocolor}"
@@ -113,50 +131,8 @@ do
 done
 printf "${white}[\u2713] Done!\n\n${nocolor}"
 
-# Install Gnome wallpaper changer
-## printf "${blue}Gnome wallpaper changer\n"
-## if [ ! -f "$HOME/.config/autostart/gnome-wallpaper-changer.desktop" ]; then
-##     command -v gnome-wallpaper-changer >/dev/null 2>&1 && echo "[Desktop Entry]
-##     Name=gnome-wallpaper-changer
-##     Exec=$HOME/.bin/gnome-wallpaper-changer --source local
-##     Comment=Automatically change wallpaper
-##     Hidden=false
-##     Type=Application
-##     X-GNOME-Autostart-enabled=true" > $HOME/.config/autostart/gnome-wallpaper-changer.desktop
-##     printf "${white}[\u2713] Done!\n\n${nocolor}"
-## fi
-
-# Install headphones fix
-printf "${blue}Headphones fix\n"
-if [ ! -f "$HOME/.config/autostart/headphones-fix.desktop" ] && [ -x "$HOME/.bin/headphones-fix" ]; then
-    cat > "$HOME/.config/autostart/headphones-fix.desktop" <<EOF
-[Desktop Entry]
-Name=Headphones fix
-Exec=$HOME/.bin/headphones-fix
-Comment=Switch to headphones upon boot
-Hidden=false
-Type=Application
-X-GNOME-Autostart-enabled=true
-EOF
-    printf "${white}[\u2713] Done!\n\n${nocolor}"
-fi
-
-# Install devilspie and other tweaks via symlinks
-printf "${green}Devilspie and other tweaks\n"
-[[ ! -L "$HOME/.devilspie" ]] && ln -sfv $(pwd)/devilspie "$HOME/.devilspie"
-(killall -q devilspie; command -v devilspie >/dev/null 2>&1 && devilspie -d && killall -q devilspie)&
-if [ ! -f "$HOME/.config/autostart/devilspie.desktop" ]; then
-    command -v devilspie >/dev/null 2>&1 && echo "[Desktop Entry]
-    Name=Devilspie
-    Exec=/usr/bin/devilspie
-    Terminal=false
-    Type=Application
-    X-Gnome-Autostart=true" > $HOME/.config/autostart/devilspie.desktop
-    printf "${white}[\u2713] Done!\n\n${nocolor}"
-fi
-
 # Unset variables set by this script
-unset -v file folder dotfile dotfolder
+unset -v file folder dotfile dotfolder autostart entry
 
 # Reloading the bash with new settings
 source ~/.profile && echo "${yellow}Reloading the ${pink}Bash${yellow} with new settings!${nocolor}"
