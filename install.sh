@@ -45,7 +45,6 @@ done;
 
 
 # Backup all non-symlinked files in subfolders of ~/.config
-mkdir -pv $HOME/.config/autostart
 for folder in `find ./config/* -maxdepth 1 -type d`
 do
     dotfolder="$HOME/.config/$(basename $folder)"
@@ -68,9 +67,9 @@ for file in $(pwd)/{aliases,exports,dircolors,bash_completion,bashrc,bash_prompt
 done;
 printf "${white}[\u2713] Done!\n\n${nocolor}"
 
-# Install screen, input and session-related stuff
-printf "${fawn}Screen, input and session-related stuff\n\n"
-for file in $(pwd)/{drirc,inputrc,screenrc,xbindkeysrc,xinputrc,xsession}; do
+# Install screen and input-related stuff
+printf "${fawn}Screen and input-related stuff\n\n"
+for file in $(pwd)/{inputrc,screenrc}; do
         ln -sfv "$file" "$HOME/.$(basename $file)"
 done;
 printf "${white}[\u2713] Done!\n\n${nocolor}"
@@ -112,48 +111,6 @@ do
     done
 done
 printf "${white}[\u2713] Done!\n\n${nocolor}"
-
-# Install Gnome wallpaper changer
-## printf "${blue}Gnome wallpaper changer\n"
-## if [ ! -f "$HOME/.config/autostart/gnome-wallpaper-changer.desktop" ]; then
-##     command -v gnome-wallpaper-changer >/dev/null 2>&1 && echo "[Desktop Entry]
-##     Name=gnome-wallpaper-changer
-##     Exec=$HOME/.bin/gnome-wallpaper-changer --source local
-##     Comment=Automatically change wallpaper
-##     Hidden=false
-##     Type=Application
-##     X-GNOME-Autostart-enabled=true" > $HOME/.config/autostart/gnome-wallpaper-changer.desktop
-##     printf "${white}[\u2713] Done!\n\n${nocolor}"
-## fi
-
-# Install headphones fix
-printf "${blue}Headphones fix\n"
-if [ ! -f "$HOME/.config/autostart/headphones-fix.desktop" ] && [ -x "$HOME/.bin/headphones-fix" ]; then
-    cat > "$HOME/.config/autostart/headphones-fix.desktop" <<EOF
-[Desktop Entry]
-Name=Headphones fix
-Exec=$HOME/.bin/headphones-fix
-Comment=Switch to headphones upon boot
-Hidden=false
-Type=Application
-X-GNOME-Autostart-enabled=true
-EOF
-    printf "${white}[\u2713] Done!\n\n${nocolor}"
-fi
-
-# Install devilspie and other tweaks via symlinks
-printf "${green}Devilspie and other tweaks\n"
-[[ ! -L "$HOME/.devilspie" ]] && ln -sfv $(pwd)/devilspie "$HOME/.devilspie"
-(killall -q devilspie; command -v devilspie >/dev/null 2>&1 && devilspie -d && killall -q devilspie)&
-if [ ! -f "$HOME/.config/autostart/devilspie.desktop" ]; then
-    command -v devilspie >/dev/null 2>&1 && echo "[Desktop Entry]
-    Name=Devilspie
-    Exec=/usr/bin/devilspie
-    Terminal=false
-    Type=Application
-    X-Gnome-Autostart=true" > $HOME/.config/autostart/devilspie.desktop
-    printf "${white}[\u2713] Done!\n\n${nocolor}"
-fi
 
 # Unset variables set by this script
 unset -v file folder dotfile dotfolder
