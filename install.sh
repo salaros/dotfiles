@@ -58,6 +58,25 @@ do
     done
 done
 
+# Remove what earlier versions of this script installed and the repo no longer ships
+autostart="$HOME/.config/autostart"
+for dotfile in $HOME/.{devilspie,drirc,xbindkeysrc,xinputrc,xsession} $HOME/.config/gtk-3.0/gtk.css; do
+    # Only dangling symlinks pointing into this repo are ours to remove
+    if [ -L "$dotfile" ] && [ ! -e "$dotfile" ] && [[ "$(readlink "$dotfile")" == "$(pwd)"/* ]]; then
+        rm -fv "$dotfile"
+        # Devilspie was started at login only to apply the rules from that folder
+        if [ "$dotfile" = "$HOME/.devilspie" ] && grep -qsF "Exec=/usr/bin/devilspie" "$autostart/devilspie.desktop"; then
+            rm -fv "$autostart/devilspie.desktop"
+        fi
+    fi
+done
+for entry in headphones-fix gnome-wallpaper-changer; do
+    # Autostart entries whose script is gone from ~/.bin
+    if [ ! -e "$HOME/.bin/$entry" ] && grep -qsF "Exec=$HOME/.bin/$entry" "$autostart/$entry.desktop"; then
+        rm -fv "$autostart/$entry.desktop"
+    fi
+done
+
 printf "${white}[\u2713] Done!\n\n${nocolor}"
 
 # Install Bash-related files via symlinks
@@ -113,7 +132,7 @@ done
 printf "${white}[\u2713] Done!\n\n${nocolor}"
 
 # Unset variables set by this script
-unset -v file folder dotfile dotfolder
+unset -v file folder dotfile dotfolder autostart entry
 
 # Reloading the bash with new settings
 source ~/.profile && echo "${yellow}Reloading the ${pink}Bash${yellow} with new settings!${nocolor}"
