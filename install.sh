@@ -51,10 +51,10 @@ do
     dotfolder="$HOME/.config/$(basename $folder)"
     mkdir -pv $dotfolder
     for filename in $folder/*; do
-        dotfile=$dotfolder/$(basename $file)
+        dotfile=$dotfolder/$(basename $filename)
         if [ -f $dotfile ] && [ ! -L $dotfile ]; then
             mkdir -pv ~/.var/backup/.config/$(basename $folder)
-            cp -rfvaup $dotfile ~/.var/backup/.config/$(basename $folder)/$(basename $file) && rm -rfv $dotfile
+            cp -rfva --backup=numbered $dotfile ~/.var/backup/.config/$(basename $folder)/$(basename $filename) && rm -rfv $dotfile
         fi
     done
 done
@@ -126,16 +126,18 @@ printf "${white}[\u2713] Done!\n\n${nocolor}"
 ##     printf "${white}[\u2713] Done!\n\n${nocolor}"
 ## fi
 
-# Install Gnome wallpaper changer
+# Install headphones fix
 printf "${blue}Headphones fix\n"
-if [ ! -f "$HOME/.config/autostart/headphones-fix.desktop" ]; then
-    command -v gnome-wallpaper-changer >/dev/null 2>&1 && echo "[Desktop Entry]
-    Name=Headphones fix
-    Exec=$HOME/.bin/headphones-fix
-    Comment=Switch to headphones upon boot
-    Hidden=false
-    Type=Application
-    X-GNOME-Autostart-enabled=true" > $HOME/.config/autostart/headphones-fix.desktop
+if [ ! -f "$HOME/.config/autostart/headphones-fix.desktop" ] && [ -x "$HOME/.bin/headphones-fix" ]; then
+    cat > "$HOME/.config/autostart/headphones-fix.desktop" <<EOF
+[Desktop Entry]
+Name=Headphones fix
+Exec=$HOME/.bin/headphones-fix
+Comment=Switch to headphones upon boot
+Hidden=false
+Type=Application
+X-GNOME-Autostart-enabled=true
+EOF
     printf "${white}[\u2713] Done!\n\n${nocolor}"
 fi
 
