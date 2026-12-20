@@ -54,7 +54,7 @@ do
         dotfile=$dotfolder/$(basename $filename)
         if [ -f $dotfile ] && [ ! -L $dotfile ]; then
             mkdir -pv ~/.var/backup/.config/$(basename $folder)
-            cp -rfvaup $dotfile ~/.var/backup/.config/$(basename $folder)/$(basename $filename) && rm -rfv $dotfile
+            cp -rfva --backup=numbered $dotfile ~/.var/backup/.config/$(basename $folder)/$(basename $filename) && rm -rfv $dotfile
         fi
     done
 done

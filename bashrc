@@ -43,24 +43,38 @@ fi
 if [ -d "$HOME/.ssh" ] && command -v ssh-agent > /dev/null 2>&1; then
   # Fix file permissions for SSH keys
   chmod 600 $HOME/.ssh/id_* > /dev/null 2>&1
-  chmod 755 $HOME/.ssh/ > /dev/null 2>&1
+  chmod 700 $HOME/.ssh/ > /dev/null 2>&1
 
-  # Reuse the agent started by an earlier shell, if it is still alive
-  # (ssh-add -l exits with 2 when no agent can be reached)
-  ssh_agent_env="$HOME/.ssh/agent.env"
+  # ssh-add -l exits with 2 when no agent can be reached. An agent this shell
+  # inherited (forwarded over SSH, or a desktop keyring) is left untouched.
   ssh-add -l > /dev/null 2>&1
-  if [ $? -eq 2 ] && [ -r "$ssh_agent_env" ]; then
-    . "$ssh_agent_env" > /dev/null
+  if [ $? -eq 2 ]; then
+    # One agent per host, shared by all shells (the home may be shared too)
+    ssh_agent_env="$HOME/.ssh/agent-$HOSTNAME.env"
+
+    # Reuse the agent started by an earlier shell, or start a new one
+    ssh_agent_start() {
+      [ -r "$ssh_agent_env" ] && . "$ssh_agent_env" > /dev/null 2>&1
+      ssh-add -l > /dev/null 2>&1
+      if [ $? -eq 2 ]; then
+        # 9>&- keeps the lock below from being held by the agent itself
+        (umask 077; ssh-agent 9>&- > "$ssh_agent_env") 2> /dev/null \
+          && . "$ssh_agent_env" > /dev/null 2>&1
+      fi
+    }
+
+    # Serialize shells that start at the same time, so only one starts an agent
+    if command -v flock > /dev/null 2>&1; then
+      { flock 9; ssh_agent_start; } 9> "$ssh_agent_env.lock" 2> /dev/null
+    else
+      ssh_agent_start
+    fi
+
+    # Load the default identities into our own agent, if it has none yet
+    ssh-add -l > /dev/null 2>&1
+    [ $? -eq 1 ] && ssh-add > /dev/null 2>&1
+
+    unset -f ssh_agent_start
+    unset ssh_agent_env
   fi
-
-  ssh-add -l > /dev/null 2>&1
-  case $? in
-    2) # No agent reachable: start one and remember it for later shells
-       (umask 077; ssh-agent > "$ssh_agent_env")
-       . "$ssh_agent_env" > /dev/null
-       ssh-add > /dev/null 2>&1 ;;
-    1) # Agent is running, but has no identities
-       ssh-add > /dev/null 2>&1 ;;
-  esac
-  unset ssh_agent_env
 fi
