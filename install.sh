@@ -61,8 +61,19 @@ done
 # Remove what earlier versions of this script installed and the repo no longer ships
 autostart="$HOME/.config/autostart"
 for dotfile in $HOME/.{devilspie,drirc,xbindkeysrc,xinputrc,xsession} $HOME/.config/gtk-3.0/{gtk.css,bookmarks}; do
-    # Only dangling symlinks pointing into this repo are ours to remove
-    if [ -L "$dotfile" ] && [ ! -e "$dotfile" ] && [[ "$(readlink "$dotfile")" == "$(pwd)"/* ]]; then
+    # Only symlinks pointing into this repo are ours to remove
+    [ -L "$dotfile" ] || continue
+    target="$(readlink "$dotfile")"
+    [[ "$target" == "$(pwd)"/* ]] || continue
+    if [ -e "$target" ]; then
+        # The target exists again. Keep the link if this checkout tracks the file,
+        # or if that cannot be checked
+        git rev-parse --is-inside-work-tree > /dev/null 2>&1 || continue
+        git ls-files --error-unmatch "$target" > /dev/null 2>&1 && continue
+        # Otherwise a program saved through the link and recreated the file
+        # inside the repo: hand it back as a real file
+        rm -fv "$dotfile" && mv -v "$target" "$dotfile"
+    else
         rm -fv "$dotfile"
         # Devilspie was started at login only to apply the rules from that folder
         if [ "$dotfile" = "$HOME/.devilspie" ] && grep -qsF "Exec=/usr/bin/devilspie" "$autostart/devilspie.desktop"; then
@@ -132,7 +143,7 @@ done
 printf "${white}[\u2713] Done!\n\n${nocolor}"
 
 # Unset variables set by this script
-unset -v file folder dotfile dotfolder autostart entry
+unset -v file folder dotfile dotfolder autostart entry target
 
 # Reloading the bash with new settings
 source ~/.profile && echo "${yellow}Reloading the ${pink}Bash${yellow} with new settings!${nocolor}"
