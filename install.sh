@@ -60,7 +60,7 @@ done
 
 # Remove what earlier versions of this script installed and the repo no longer ships
 autostart="$HOME/.config/autostart"
-for dotfile in $HOME/.{devilspie,drirc,xbindkeysrc,xinputrc,xsession} $HOME/.config/gtk-3.0/gtk.css; do
+for dotfile in $HOME/.{devilspie,drirc,xbindkeysrc,xinputrc,xsession} $HOME/.config/gtk-3.0/{gtk.css,bookmarks}; do
     # Only dangling symlinks pointing into this repo are ours to remove
     if [ -L "$dotfile" ] && [ ! -e "$dotfile" ] && [[ "$(readlink "$dotfile")" == "$(pwd)"/* ]]; then
         rm -fv "$dotfile"
