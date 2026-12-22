@@ -1,84 +1,79 @@
 #!/bin/bash
-cd "$(dirname "$0")"
+# Links this repo's dotfiles into $HOME:
+#   home/<name>          ->  ~/.<name>
+#   bin/                 ->  ~/.bin
+#   config/<app>/<file>  ->  ~/.config/<app>/<file>
+# Real files that are in the way are moved to ~/.var/backup first.
+#
+# Usage: bash install.sh [--no-reload]
+#   --no-reload   do not replace the current shell with a fresh one at the end
+
+cd "$(dirname "$0")" || exit 1
+repo="$(pwd)"
+
+reload=true
+for arg in "$@"; do
+    case "$arg" in
+        --no-reload) reload=false ;;
+        *) echo "Unknown option: $arg" >&2; exit 2 ;;
+    esac
+done
 
 nocolor=$'\e[0m'
 bold=$(tput bold)                         # make colors bold/bright
 red="$bold$(tput setaf 1)"                # bright red text
-green=$(tput setaf 2)                     # dim green text
-fawn=$(tput setaf 3); beige="$fawn"       # dark yellow text
-yellow="$bold$fawn"                       # bright yellow text
-darkblue=$(tput setaf 4)                  # dim blue text
-blue="$bold$darkblue"                     # bright blue text
-purple=$(tput setaf 5); magenta="$purple" # magenta text
+yellow="$bold$(tput setaf 3)"             # bright yellow text
+purple=$(tput setaf 5)                    # magenta text
 pink="$bold$purple"                       # bright magenta text
 darkcyan=$(tput setaf 6)                  # dim cyan text
 cyan="$bold$darkcyan"                     # bright cyan text
-gray=$(tput setaf 7)                      # dim white text
-darkgray="$bold"$(tput setaf 0)           # bold black = dark gray text
-white="$bold$gray"                        # bright white text
+white="$bold$(tput setaf 7)"              # bright white text
 
-# Create a backup folder for existing configs
-if [ ! -d ~/.var/backup ]; then
-        mkdir -pv ~/.var/backup/dotfiles
-fi
+# Prints the "Done" line that closes each step
+step_done() {
+    printf '%s[\u2713] Done!\n\n%s' "$white" "$nocolor"
+}
 
-if [ ! -d ~/.local/bin ]; then
-        mkdir -pv ~/.local/bin
-fi
-
-# Backuping existing and ${pink}REAL${red} dotfiles and removing symlinked dotfiles
-printf "${red}Backuping existing and ${pink}REAL${red} dotfiles (and removing symlinked dotfiles)\n\n"
-shopt -u dotglob
-for file in *; do
-    dotfile="$HOME/.$(basename $file)"
-    # If file exists and it's a symlink it will be REMOVED
-    if [ -f $dotfile ] && [ -L $dotfile ]; then
-        printf "";
-    # Otherwise (if it's a real file) it will be moved to backups
-    elif [ -f $dotfile ]; then
-        mv -v $dotfile ~/.var/backup/dotfiles
-    # Treating a special case below: a symlink pointing to inexistent file
-    elif [ ! -d $dotfile ]; then
-        rm -fv $dotfile
+# Links $1 at $2. A real file at $2 is first moved into the backup folder $3;
+# a real folder at $2 is left alone.
+link_dotfile() {
+    local source="$1" dotfile="$2" backup="$3"
+    if [ -d "$dotfile" ] && [ ! -L "$dotfile" ]; then
+        printf '%sSkipping %s: a real folder is in the way%s\n' "$red" "$dotfile" "$nocolor"
+        return
     fi
-done;
+    if [ -e "$dotfile" ] && [ ! -L "$dotfile" ]; then
+        mkdir -pv "$backup"
+        mv -v --backup=numbered "$dotfile" "$backup/" || return
+    fi
+    ln -sfnv "$source" "$dotfile"
+}
 
+mkdir -pv ~/.var/backup/dotfiles ~/.local/bin
 
-# Backup all non-symlinked files in subfolders of ~/.config
-for folder in `find ./config/* -maxdepth 1 -type d`
-do
-    dotfolder="$HOME/.config/$(basename $folder)"
-    mkdir -pv $dotfolder
-    for filename in $folder/*; do
-        dotfile=$dotfolder/$(basename $filename)
-        if [ -f $dotfile ] && [ ! -L $dotfile ]; then
-            mkdir -pv ~/.var/backup/.config/$(basename $folder)
-            cp -rfva --backup=numbered $dotfile ~/.var/backup/.config/$(basename $folder)/$(basename $filename) && rm -rfv $dotfile
-        fi
-    done
-done
-
-# Remove what earlier versions of this script installed and the repo no longer ships
+# Retire links that point into this repo at something it no longer ships
+printf '%sRetiring links to files this repo no longer ships\n\n' "$red"
 autostart="$HOME/.config/autostart"
-for dotfile in $HOME/.{devilspie,drirc,xbindkeysrc,xinputrc,xsession} $HOME/.config/gtk-3.0/{gtk.css,bookmarks}; do
-    # Only symlinks pointing into this repo are ours to remove
+in_git=false
+git rev-parse --is-inside-work-tree > /dev/null 2>&1 && in_git=true
+for dotfile in "$HOME"/.[!.]* "$HOME"/.config/*/*; do
+    # Only symlinks pointing into this repo are ours to touch
     [ -L "$dotfile" ] || continue
     target="$(readlink "$dotfile")"
-    [[ "$target" == "$(pwd)"/* ]] || continue
-    if [ -e "$target" ]; then
-        # The target exists again. Keep the link if this checkout tracks the file,
-        # or if that cannot be checked
-        git rev-parse --is-inside-work-tree > /dev/null 2>&1 || continue
-        git ls-files --error-unmatch "$target" > /dev/null 2>&1 && continue
-        # Otherwise a program saved through the link and recreated the file
-        # inside the repo: hand it back as a real file
-        rm -fv "$dotfile" && mv -v "$target" "$dotfile"
-    else
+    [[ "$target" == "$repo"/* ]] || continue
+    if [ ! -e "$target" ]; then
         rm -fv "$dotfile"
         # Devilspie was started at login only to apply the rules from that folder
         if [ "$dotfile" = "$HOME/.devilspie" ] && grep -qsF "Exec=/usr/bin/devilspie" "$autostart/devilspie.desktop"; then
             rm -fv "$autostart/devilspie.desktop"
         fi
+    elif $in_git \
+        && ! git ls-files --error-unmatch -- "$target" > /dev/null 2>&1 \
+        && [ -n "$(git log --no-renames --diff-filter=D --format=%h -1 -- "$target" 2> /dev/null)" ]; then
+        # The repo deleted this path, and a program that saved through the link
+        # recreated it inside the checkout: hand it back as a real file
+        rm -fv "$dotfile" && mv -v "$target" "$dotfile"
+        printf '%sHanded back %s: the repo deleted it. To ship it again, put it back and "git add" it%s\n' "$red" "$dotfile" "$nocolor"
     fi
 done
 for entry in headphones-fix gnome-wallpaper-changer; do
@@ -87,65 +82,45 @@ for entry in headphones-fix gnome-wallpaper-changer; do
         rm -fv "$autostart/$entry.desktop"
     fi
 done
+step_done
 
-printf "${white}[\u2713] Done!\n\n${nocolor}"
+# Everything in home/ is linked as ~/.<name>
+printf '%sDotfiles\n\n' "$purple"
+for file in "$repo"/home/*; do
+    [ -e "$file" ] || continue
+    link_dotfile "$file" "$HOME/.$(basename "$file")" "$HOME/.var/backup/dotfiles"
+done
+step_done
 
-# Install Bash-related files via symlinks
-printf "${purple}Bash-related configs\n\n"
-for file in $(pwd)/{aliases,exports,dircolors,bash_completion,bashrc,bash_prompt,bash_tweaks,hushlogin,profile,hidden}; do
-        ln -sfv "$file" "$HOME/.$(basename $file)"
-done;
-printf "${white}[\u2713] Done!\n\n${nocolor}"
+# ~/.bin holds some useful executables
+printf '%s~/.bin folder for executables\n\n' "$cyan"
+if [ -L "$HOME/.bin" ] && [ "$(readlink "$HOME/.bin")" != "$repo/bin" ]; then
+    # A ~/.bin link of the user's own stays as it is
+    printf '%sKeeping %s: it already links to %s%s\n' "$red" "$HOME/.bin" "$(readlink "$HOME/.bin")" "$nocolor"
+else
+    link_dotfile "$repo/bin" "$HOME/.bin" "$HOME/.var/backup/dotfiles"
+fi
+step_done
 
-# Install screen and input-related stuff
-printf "${fawn}Screen and input-related stuff\n\n"
-for file in $(pwd)/{inputrc,screenrc}; do
-        ln -sfv "$file" "$HOME/.$(basename $file)"
-done;
-printf "${white}[\u2713] Done!\n\n${nocolor}"
-
-# Install Git-related files via symlinks
-printf "${blue}Git-related configs\n\n"
-for file in $(pwd)/{gitignore,gitattributes,gitconfig}; do
-        ln -sfv "$file" "$HOME/.$(basename $file)"
-done;
-printf "${white}[\u2713] Done!\n\n${nocolor}"
-
-# Install development and editor-related files via symlinks
-printf "${yellow}Development and editor-related configs\n\n"
-for file in $(pwd)/{editorconfig,npmrc,yarnrc}; do
-        ln -sfv "$file" "$HOME/.$(basename $file)"
-done;
-printf "${white}[\u2713] Done!\n\n${nocolor}"
-
-# Install wget and cURL-related files via symlinks
-printf "${darkblue}wget and cURL-related configs\n\n"
-for file in $(pwd)/{curlrc,wgetrc}; do
-        ln -sfv "$file" "$HOME/.$(basename $file)"
-done;
-printf "${white}[\u2713] Done!\n\n${nocolor}"
-
-# Install .bin folder, containing some useful executables
-printf "${cyan}~/.bin folder for executables\n"
-[[ ! -L "$HOME/.bin" ]] && ln -sfv $(pwd)/bin "$HOME/.bin"
-printf "${white}[\u2713] Done!\n\n${nocolor}"
-
-# Install .config folder for app configs
-printf "${darkcyan}~/.config folder for app configs\n"
-for folder in `find $(pwd)/config/* -maxdepth 1 -type d`
-do
-        dotfolder="$HOME/.config/$(basename $folder)"
-    mkdir -pv $dotfolder
-    for filename in $folder/*; do
-        ln -sfv $filename $dotfolder/
+# Every file in config/<app>/ is linked into ~/.config/<app>/
+printf '%s~/.config folder for app configs\n\n' "$darkcyan"
+for folder in "$repo"/config/*/; do
+    [ -d "$folder" ] || continue
+    app="$(basename "$folder")"
+    mkdir -pv "$HOME/.config/$app"
+    for file in "$folder"*; do
+        [ -e "$file" ] || continue
+        link_dotfile "$file" "$HOME/.config/$app/$(basename "$file")" "$HOME/.var/backup/.config/$app"
     done
 done
-printf "${white}[\u2713] Done!\n\n${nocolor}"
+step_done
 
-# Unset variables set by this script
-unset -v file folder dotfile dotfolder autostart entry target
-
-# Reloading the bash with new settings
-source ~/.profile && echo "${yellow}Reloading the ${pink}Bash${yellow} with new settings!${nocolor}"
-# ... unless we are running as a script/command inside an Ansible Playbook
-[ "$(ls -A $HOME/.ansible/tmp)" ] || exec bash
+# Reload Bash with the new settings, unless told not to, nobody is at the
+# terminal (piped install), or this runs inside an Ansible playbook
+if $reload && [ -t 0 ] && [ -z "$(find "$HOME/.ansible/tmp" -mindepth 1 -print -quit 2> /dev/null)" ]; then
+    # shellcheck source=/dev/null
+    source ~/.profile && echo "${yellow}Reloading the ${pink}Bash${yellow} with new settings!${nocolor}"
+    exec bash
+else
+    echo "${yellow}Open a new shell to pick up the new settings.${nocolor}"
+fi
