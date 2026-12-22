@@ -1,0 +1,6 @@
+# Sourced by ~/.bashrc on WSL (Windows Subsystem for Linux) only
+
+# Talk to the Windows Docker daemon over TCP only when no local socket exists
+# (Docker Desktop's WSL integration and a native daemon both provide one)
+[ -S /var/run/docker.sock ] || export DOCKER_HOST=tcp://localhost:2375
+export DISPLAY=:0
