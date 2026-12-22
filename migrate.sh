@@ -11,9 +11,9 @@ repo="$(pwd)"
 autostart="$HOME/.config/autostart"
 
 # Devilspie was started at login only to apply the rules from ~/.devilspie,
-# which linked into this repo
-if [ -L "$HOME/.devilspie" ] && [[ "$(readlink "$HOME/.devilspie")" == "$repo"/* ]] && [ ! -e "$HOME/.devilspie" ] \
-    && grep -qsF "Exec=/usr/bin/devilspie" "$autostart/devilspie.desktop"; then
+# which linked into this repo. The link may be dangling or, after an earlier
+# install.sh, already gone; rules of the user's own in a real folder stay.
+if [ ! -e "$HOME/.devilspie" ] && grep -qsF "Exec=/usr/bin/devilspie" "$autostart/devilspie.desktop"; then
     rm -fv "$autostart/devilspie.desktop"
 fi
 

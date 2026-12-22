@@ -205,10 +205,21 @@ ok $? "then installs as usual"
 
 new_home "install without migration"
 mkdir -p "$HOME/.config/autostart"
+ln -s "$repo/devilspie" "$HOME/.devilspie"
 echo "Exec=/usr/bin/devilspie" > "$HOME/.config/autostart/devilspie.desktop"
 run_install
 real_file "$HOME/.config/autostart/devilspie.desktop"
 ok $? "install.sh alone leaves login entries alone"
+(cd / && bash "$repo/migrate.sh" --no-reload < /dev/null > "$base/out" 2> "$base/err")
+absent "$HOME/.config/autostart/devilspie.desktop"
+ok $? "migrate.sh still removes them after install.sh ran first"
+
+new_home "migration, own devilspie rules"
+mkdir -p "$HOME/.config/autostart" "$HOME/.devilspie"
+echo "Exec=/usr/bin/devilspie" > "$HOME/.config/autostart/devilspie.desktop"
+(cd / && bash "$repo/migrate.sh" --no-reload < /dev/null > "$base/out" 2> "$base/err")
+real_file "$HOME/.config/autostart/devilspie.desktop"
+ok $? "keeps the devilspie entry of somebody with rules of their own"
 
 # ---------------------------------------------------------------------------
 # Only .bashrc is linked here, so the shell below starts no ssh-agent
