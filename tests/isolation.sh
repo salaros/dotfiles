@@ -2,7 +2,8 @@
 # Checks that tests/install.sh stays inside its temporary folder even when the
 # caller's git setup is hostile: it runs the installer tests the way a git hook
 # would, with git pointed at another repository and at a home whose git config
-# makes every commit fail.
+# makes every commit fail. It does so once with the variables a hook sets, and
+# once for each git variable on its own.
 #
 # Usage: bash tests/isolation.sh
 
@@ -25,12 +26,12 @@ fail() {
 
 # A decoy standing in for the repository a hook would be running in
 decoy="$base/decoy repo"
-mkdir -p "$decoy"
+mkdir -p "$decoy/sub"
 git -C "$decoy" init -q || exit 1
 echo "tracked" > "$decoy/file"
-git -C "$decoy" add file || exit 1
+echo "tracked" > "$decoy/sub/file"
+git -C "$decoy" add file sub/file || exit 1
 git -C "$decoy" -c user.name=test -c user.email=test@example.com commit -q -m "Decoy" || exit 1
-head_before="$(git -C "$decoy" rev-parse HEAD)" || exit 1
 
 # A home whose git config signs every commit with a key that does not exist
 hostile="$base/hostile home"
@@ -39,7 +40,7 @@ printf '[commit]\n\tgpgsign = true\n[user]\n\tsigningkey = NOSUCHKEY\n' > "$host
 
 echo "hostile git setup"
 
-# Control: the hostile home really does break commits, or the run below proves nothing
+# Control: the hostile home really does break commits, or the runs below prove nothing
 if HOME="$hostile" git -C "$decoy" -c user.name=test -c user.email=test@example.com \
     commit -q --allow-empty -m "Must not be created" > /dev/null 2>&1; then
     fail "the hostile home blocks commits (control)"
@@ -47,25 +48,49 @@ else
     pass "the hostile home blocks commits (control)"
 fi
 
-# The installer tests, run the way a git hook would run them
-if HOME="$hostile" GIT_DIR="$decoy/.git" GIT_INDEX_FILE="$decoy/.git/index" \
-    bash "$root/tests/install.sh" > "$base/out" 2>&1; then
-    pass "the installer tests pass"
-else
-    fail "the installer tests pass"
-fi
+# Every file of the decoy with a checksum: new objects, moved refs and changed
+# files all show up here. The index is left out, because "git status" may
+# rewrite it without changing what it holds; decoy_intact checks it instead.
+decoy_files() {
+    find "$decoy" -type f ! -path "$decoy/.git/index" -exec cksum {} + | sort
+}
 
-if [ "$(git -C "$decoy" rev-parse HEAD)" = "$head_before" ]; then
-    pass "the other repository gained no commit"
-else
-    fail "the other repository gained no commit"
-fi
+decoy_intact() {
+    [ "$(git -C "$decoy" rev-parse HEAD)" = "$head_before" ] &&
+        [ "$(decoy_files)" = "$files_before" ] &&
+        [ -z "$(git -C "$decoy" status --porcelain)" ]
+}
 
-if [ -z "$(git -C "$decoy" status --porcelain)" ]; then
-    pass "the other repository's index and files are untouched"
-else
-    fail "the other repository's index and files are untouched"
-fi
+head_before="$(git -C "$decoy" rev-parse HEAD)" || exit 1
+files_before="$(decoy_files)"
+
+# hook_run <label> <VARIABLE=value>...: runs the installer tests in the hostile
+# home with those variables set, then checks the tests and the decoy
+hook_run() {
+    local label="$1"
+    shift
+
+    echo "== $label ==" >> "$base/out"
+    if env HOME="$hostile" "$@" bash "$root/tests/install.sh" >> "$base/out" 2>&1; then
+        pass "$label: the installer tests pass"
+    else
+        fail "$label: the installer tests pass"
+    fi
+
+    if decoy_intact; then
+        pass "$label: the other repository is untouched"
+    else
+        fail "$label: the other repository is untouched"
+    fi
+}
+
+hook_run "as a git hook" "GIT_DIR=$decoy/.git" "GIT_INDEX_FILE=$decoy/.git/index"
+hook_run "GIT_DIR" "GIT_DIR=$decoy/.git"
+hook_run "GIT_WORK_TREE" "GIT_WORK_TREE=$decoy"
+hook_run "GIT_INDEX_FILE" "GIT_INDEX_FILE=$decoy/.git/index"
+hook_run "GIT_OBJECT_DIRECTORY" "GIT_OBJECT_DIRECTORY=$decoy/.git/objects"
+hook_run "GIT_COMMON_DIR" "GIT_COMMON_DIR=$decoy/.git"
+hook_run "GIT_PREFIX" "GIT_PREFIX=sub/"
 
 # gpg may leave a folder of its own there, so only links count
 if [ "$(find "$hostile" -type l | wc -l)" -eq 0 ]; then
