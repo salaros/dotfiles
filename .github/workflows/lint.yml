@@ -16,7 +16,7 @@ jobs:
 
       - name: Syntax-check every shell file
         run: |
-          for file in install.sh bootstrap.sh home/{bashrc,profile,exports,aliases,bash_prompt,bash_tweaks,bash_completion} bin/*; do
+          for file in install.sh bootstrap.sh home/{bashrc,profile,exports,aliases,bash_prompt,bash_tweaks,bash_completion,bash_ssh_agent,bash_wsl} bin/*; do
             bash -n "$file" || exit 1
           done
 
