@@ -16,9 +16,6 @@ export HISTSIZE=100000
 # Filter out these commands from bash history
 export HISTIGNORE='&:cd:ls:bin/ss:history *'
 
-# Force NPM prefix to ~/.npm folder
-export NPM_CONFIG_PREFIX=${HOME}/.npm
-
 # Try to change default ~/snap folder location to something more elegant
 export SNAP_USER_DATA=${HOME}/.snap
 
