@@ -4,6 +4,10 @@
 #
 # Usage: bash tests/install.sh
 
+# Each check is a command or a [ test ] followed by "ok $?": the status of the
+# test is exactly what is meant, so the warning about it does not apply.
+# shellcheck disable=SC2319
+
 root="$(cd "$(dirname "$0")/.." && pwd)" || exit 1
 base="$(mktemp -d)" || exit 1
 trap 'rm -rf "$base"' EXIT
