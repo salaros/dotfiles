@@ -16,6 +16,16 @@ trap 'rm -rf "$base"' EXIT
 export TERM=xterm
 unset DOTFILES_DIR DOTFILES_REPO
 
+# Git hooks and "git rebase --exec" export these, and they override "git -C":
+# without this the scratch commits below would land in the real repository
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_OBJECT_DIRECTORY GIT_COMMON_DIR GIT_PREFIX
+
+# From here on git must not read the caller's own ~/.gitconfig (commit signing,
+# hooks, templates); every test below replaces this home with its own
+HOME="$base/home of setup"
+export HOME
+mkdir -p "$HOME"
+
 failures=0
 
 # ok <exit status> <description>: records one check

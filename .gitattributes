@@ -1,0 +1,2 @@
+# Shell files must keep LF line endings on every platform, Windows checkouts included
+* text=auto eol=lf
