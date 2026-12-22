@@ -26,12 +26,40 @@ fail() {
 
 # A decoy standing in for the repository a hook would be running in
 decoy="$base/decoy repo"
-mkdir -p "$decoy/sub"
-git -C "$decoy" init -q || exit 1
-echo "tracked" > "$decoy/file"
-echo "tracked" > "$decoy/sub/file"
-git -C "$decoy" add file sub/file || exit 1
-git -C "$decoy" -c user.name=test -c user.email=test@example.com commit -q -m "Decoy" || exit 1
+
+# Every file of the decoy with a checksum: new objects, moved refs and changed
+# files all show up here. The index is left out, because "git status" may
+# rewrite it without changing what it holds; its entries are compared instead.
+decoy_files() {
+    find "$decoy" -type f ! -path "$decoy/.git/index" -exec cksum {} + | sort
+}
+
+# Builds the decoy afresh, so that damage done in one run cannot hide or fake
+# damage in the next, and records what it looks like
+new_decoy() {
+    rm -rf "$decoy"
+    mkdir -p "$decoy/sub"
+    git -C "$decoy" init -q || exit 1
+    echo "tracked" > "$decoy/file"
+    echo "tracked" > "$decoy/sub/file"
+    git -C "$decoy" add file sub/file || exit 1
+    git -C "$decoy" -c user.name=test -c user.email=test@example.com commit -q -m "Decoy" || exit 1
+    head_before="$(git -C "$decoy" rev-parse HEAD)" || exit 1
+    index_before="$(git -C "$decoy" ls-files -s)" || exit 1
+    files_before="$(decoy_files)"
+}
+
+# A git command that fails here means the decoy is broken, not that it is clean
+decoy_intact() {
+    local head index status
+    head="$(git -C "$decoy" rev-parse HEAD 2> /dev/null)" || return 1
+    index="$(git -C "$decoy" ls-files -s 2> /dev/null)" || return 1
+    status="$(git -C "$decoy" status --porcelain 2> /dev/null)" || return 1
+    [ "$head" = "$head_before" ] && [ "$index" = "$index_before" ] &&
+        [ -z "$status" ] && [ "$(decoy_files)" = "$files_before" ]
+}
+
+new_decoy
 
 # A home whose git config signs every commit with a key that does not exist
 hostile="$base/hostile home"
@@ -48,28 +76,13 @@ else
     pass "the hostile home blocks commits (control)"
 fi
 
-# Every file of the decoy with a checksum: new objects, moved refs and changed
-# files all show up here. The index is left out, because "git status" may
-# rewrite it without changing what it holds; decoy_intact checks it instead.
-decoy_files() {
-    find "$decoy" -type f ! -path "$decoy/.git/index" -exec cksum {} + | sort
-}
-
-decoy_intact() {
-    [ "$(git -C "$decoy" rev-parse HEAD)" = "$head_before" ] &&
-        [ "$(decoy_files)" = "$files_before" ] &&
-        [ -z "$(git -C "$decoy" status --porcelain)" ]
-}
-
-head_before="$(git -C "$decoy" rev-parse HEAD)" || exit 1
-files_before="$(decoy_files)"
-
 # hook_run <label> <VARIABLE=value>...: runs the installer tests in the hostile
-# home with those variables set, then checks the tests and the decoy
+# home with those variables set, then checks the tests and a fresh decoy
 hook_run() {
     local label="$1"
     shift
 
+    new_decoy
     echo "== $label ==" >> "$base/out"
     if env HOME="$hostile" "$@" bash "$root/tests/install.sh" >> "$base/out" 2>&1; then
         pass "$label: the installer tests pass"
