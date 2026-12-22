@@ -18,28 +18,31 @@ if ! shopt -oq posix; then
 fi
 
 # Exports environment variables
-[[ -f $HOME/.exports ]] && . $HOME/.exports
+[[ -f "$HOME/.exports" ]] && . "$HOME/.exports"
 
 # Extra environment variables for WSL (Windows Subsystem for Linux)
-grep -qis Microsoft /proc/version && [[ -f $HOME/.bash_wsl ]] && . $HOME/.bash_wsl
+grep -qis Microsoft /proc/version && [[ -f "$HOME/.bash_wsl" ]] && . "$HOME/.bash_wsl"
 
 # Set some bash options and apply some tweaks
-[[ -f $HOME/.bash_tweaks ]] && . $HOME/.bash_tweaks
+[[ -f "$HOME/.bash_tweaks" ]] && . "$HOME/.bash_tweaks"
 
 # More command completion
-[[ -f $HOME/.bash_completion ]] && . $HOME/.bash_completion
+[[ -f "$HOME/.bash_completion" ]] && . "$HOME/.bash_completion"
 
 # Alias definitions
-[[ -f $HOME/.aliases ]] && . $HOME/.aliases
+[[ -f "$HOME/.aliases" ]] && . "$HOME/.aliases"
 
 # Coloring the bash here
-[[ -f $HOME/.bash_prompt ]] && . $HOME/.bash_prompt
+[[ -f "$HOME/.bash_prompt" ]] && . "$HOME/.bash_prompt"
 
 # Set host-specific config
-[[ -f $HOME/.bashrc.$HOSTNAME ]] && . $HOME/.bashrc.$HOSTNAME
+[[ -f "$HOME/.bashrc.$HOSTNAME" ]] && . "$HOME/.bashrc.$HOSTNAME"
+
+# Settings of this machine only, kept out of the dotfiles repo
+[[ -f "$HOME/.bashrc.local" ]] && . "$HOME/.bashrc.local"
 
 # WakaTime for terminal
-[[ -f $HOME/.bash-wakatime/bash-wakatime.sh ]] && . $HOME/.bash-wakatime/bash-wakatime.sh
+[[ -f "$HOME/.bash-wakatime/bash-wakatime.sh" ]] && . "$HOME/.bash-wakatime/bash-wakatime.sh"
 
 # Start or reuse an SSH agent and load the default identities
-[[ -f $HOME/.bash_ssh_agent ]] && . $HOME/.bash_ssh_agent
+[[ -f "$HOME/.bash_ssh_agent" ]] && . "$HOME/.bash_ssh_agent"

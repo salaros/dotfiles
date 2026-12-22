@@ -1,9 +1,10 @@
 #!/bin/bash
 # Links this repo's dotfiles into $HOME:
 #   home/<name>          ->  ~/.<name>
-#   bin/                 ->  ~/.bin
+#   bin/                 ->  ~/.bin   (when the repo has a bin/ folder)
 #   config/<app>/<file>  ->  ~/.config/<app>/<file>
-# Real files that are in the way are moved to ~/.var/backup first.
+# Real files that are in the way are moved to ~/.var/backup first, except a real
+# ~/.gitconfig, which is kept as ~/.gitconfig.local when that is free.
 #
 # Usage: bash install.sh [--no-reload]
 #   --no-reload   do not replace the current shell with a fresh one at the end
@@ -19,27 +20,12 @@ for arg in "$@"; do
     esac
 done
 
-nocolor=$'\e[0m'
-bold=$(tput bold)                         # make colors bold/bright
-red="$bold$(tput setaf 1)"                # bright red text
-yellow="$bold$(tput setaf 3)"             # bright yellow text
-purple=$(tput setaf 5)                    # magenta text
-pink="$bold$purple"                       # bright magenta text
-darkcyan=$(tput setaf 6)                  # dim cyan text
-cyan="$bold$darkcyan"                     # bright cyan text
-white="$bold$(tput setaf 7)"              # bright white text
-
-# Prints the "Done" line that closes each step
-step_done() {
-    printf '%s[\u2713] Done!\n\n%s' "$white" "$nocolor"
-}
-
 # Links $1 at $2. A real file at $2 is first moved into the backup folder $3;
 # a real folder at $2 is left alone.
 link_dotfile() {
     local source="$1" dotfile="$2" backup="$3"
     if [ -d "$dotfile" ] && [ ! -L "$dotfile" ]; then
-        printf '%sSkipping %s: a real folder is in the way%s\n' "$red" "$dotfile" "$nocolor"
+        echo "Skipping $dotfile: a real folder is in the way"
         return
     fi
     if [ -e "$dotfile" ] && [ ! -L "$dotfile" ]; then
@@ -52,8 +38,7 @@ link_dotfile() {
 mkdir -pv ~/.var/backup/dotfiles ~/.local/bin
 
 # Retire links that point into this repo at something it no longer ships
-printf '%sRetiring links to files this repo no longer ships\n\n' "$red"
-autostart="$HOME/.config/autostart"
+echo "Retiring links to files this repo no longer ships"
 in_git=false
 git rev-parse --is-inside-work-tree > /dev/null 2>&1 && in_git=true
 for dotfile in "$HOME"/.[!.]* "$HOME"/.config/*/*; do
@@ -63,47 +48,52 @@ for dotfile in "$HOME"/.[!.]* "$HOME"/.config/*/*; do
     [[ "$target" == "$repo"/* ]] || continue
     if [ ! -e "$target" ]; then
         rm -fv "$dotfile"
-        # Devilspie was started at login only to apply the rules from that folder
-        if [ "$dotfile" = "$HOME/.devilspie" ] && grep -qsF "Exec=/usr/bin/devilspie" "$autostart/devilspie.desktop"; then
-            rm -fv "$autostart/devilspie.desktop"
-        fi
     elif $in_git \
         && ! git ls-files --error-unmatch -- "$target" > /dev/null 2>&1 \
         && [ -n "$(git log --no-renames --diff-filter=D --format=%h -1 -- "$target" 2> /dev/null)" ]; then
         # The repo deleted this path, and a program that saved through the link
         # recreated it inside the checkout: hand it back as a real file
         rm -fv "$dotfile" && mv -v "$target" "$dotfile"
-        printf '%sHanded back %s: the repo deleted it. To ship it again, put it back and "git add" it%s\n' "$red" "$dotfile" "$nocolor"
+        echo "Handed back $dotfile: the repo deleted it. To ship it again, put it back and \"git add\" it"
     fi
 done
-for entry in headphones-fix gnome-wallpaper-changer; do
-    # Autostart entries whose script is gone from ~/.bin
-    if [ ! -e "$HOME/.bin/$entry" ] && grep -qsF "Exec=$HOME/.bin/$entry" "$autostart/$entry.desktop"; then
-        rm -fv "$autostart/$entry.desktop"
-    fi
-done
-step_done
+
+# A real ~/.gitconfig holds the user's name, email and credentials, and the
+# shipped one reads ~/.gitconfig.local last: keep theirs there instead of in the
+# backup folder. Not when that name is taken, and not when their file includes
+# it, which would make it include itself.
+gitconfig="$HOME/.gitconfig"
+if [ -f "$repo/home/gitconfig" ] && [ -f "$gitconfig" ] && [ ! -L "$gitconfig" ] \
+    && [ ! -e "$gitconfig.local" ] && [ ! -L "$gitconfig.local" ] \
+    && ! grep -qF ".gitconfig.local" "$gitconfig"; then
+    echo
+    mv -v "$gitconfig" "$gitconfig.local" \
+        && echo "Kept your git settings as $gitconfig.local: they override the ones from this repo"
+fi
 
 # Everything in home/ is linked as ~/.<name>
-printf '%sDotfiles\n\n' "$purple"
+echo
+echo "Linking dotfiles"
 for file in "$repo"/home/*; do
     [ -e "$file" ] || continue
     link_dotfile "$file" "$HOME/.$(basename "$file")" "$HOME/.var/backup/dotfiles"
 done
-step_done
 
-# ~/.bin holds some useful executables
-printf '%s~/.bin folder for executables\n\n' "$cyan"
-if [ -L "$HOME/.bin" ] && [ "$(readlink "$HOME/.bin")" != "$repo/bin" ]; then
-    # A ~/.bin link of the user's own stays as it is
-    printf '%sKeeping %s: it already links to %s%s\n' "$red" "$HOME/.bin" "$(readlink "$HOME/.bin")" "$nocolor"
-else
-    link_dotfile "$repo/bin" "$HOME/.bin" "$HOME/.var/backup/dotfiles"
+# bin/, when the repo has one, is linked as ~/.bin for executables
+if [ -d "$repo/bin" ]; then
+    echo
+    echo "Linking ~/.bin"
+    if [ -L "$HOME/.bin" ] && [ "$(readlink "$HOME/.bin")" != "$repo/bin" ]; then
+        # A ~/.bin link of the user's own stays as it is
+        echo "Keeping $HOME/.bin: it already links to $(readlink "$HOME/.bin")"
+    else
+        link_dotfile "$repo/bin" "$HOME/.bin" "$HOME/.var/backup/dotfiles"
+    fi
 fi
-step_done
 
 # Every file in config/<app>/ is linked into ~/.config/<app>/
-printf '%s~/.config folder for app configs\n\n' "$darkcyan"
+echo
+echo "Linking app configs into ~/.config"
 for folder in "$repo"/config/*/; do
     [ -d "$folder" ] || continue
     app="$(basename "$folder")"
@@ -113,14 +103,14 @@ for folder in "$repo"/config/*/; do
         link_dotfile "$file" "$HOME/.config/$app/$(basename "$file")" "$HOME/.var/backup/.config/$app"
     done
 done
-step_done
 
 # Reload Bash with the new settings, unless told not to, nobody is at the
 # terminal (piped install), or this runs inside an Ansible playbook
 if $reload && [ -t 0 ] && [ -z "$(find "$HOME/.ansible/tmp" -mindepth 1 -print -quit 2> /dev/null)" ]; then
     # shellcheck source=/dev/null
-    source ~/.profile && echo "${yellow}Reloading the ${pink}Bash${yellow} with new settings!${nocolor}"
+    source ~/.profile && echo "Reloading Bash with the new settings."
     exec bash
 else
-    echo "${yellow}Open a new shell to pick up the new settings.${nocolor}"
+    echo
+    echo "Open a new shell to pick up the new settings."
 fi

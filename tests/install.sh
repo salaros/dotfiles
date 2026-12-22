@@ -12,8 +12,6 @@ root="$(cd "$(dirname "$0")/.." && pwd)" || exit 1
 base="$(mktemp -d)" || exit 1
 trap 'rm -rf "$base"' EXIT
 
-# The installer colours its output with tput, which needs a terminal type
-export TERM=xterm
 unset DOTFILES_DIR DOTFILES_REPO
 
 # Git hooks and "git rebase --exec" export these, and they override "git -C":
@@ -64,6 +62,8 @@ mkdir -p "$repo"
 cp -R "$root"/. "$repo"
 rm -rf "$repo/.git"
 g init -q
+mkdir -p "$repo/bin"                                 # the real repo ships no bin/ right now
+echo "#!/bin/sh" > "$repo/bin/tool"
 echo "old" > "$repo/xinputrc"
 echo "old" > "$repo/config/gtk-3.0/bookmarks"
 g add -A
@@ -98,10 +98,12 @@ ln -s "$repo/xinputrc" "$HOME/.xinputrc"             # retired ...
 echo "saved" > "$repo/xinputrc"                      # ... and recreated through the link
 ln -s "$repo/config/gtk-3.0/bookmarks" "$HOME/.config/gtk-3.0/bookmarks"
 echo "saved" > "$repo/config/gtk-3.0/bookmarks"
-echo "mine" > "$HOME/.gitconfig"                     # real files in the way
+echo "mine" > "$HOME/.curlrc"                        # real files in the way
+printf '[user]\n\tname = Mine\n' > "$HOME/.gitconfig" # the user's own git settings
 echo "mine" > "$HOME/.config/gtk-3.0/settings.ini"
 ln -s /elsewhere "$HOME/.foreign"                    # somebody else's link
 mkdir "$HOME/.screenrc"                              # a real folder in the way
+echo "mine" > "$HOME/.bashrc.local"                  # this machine's own settings
 run_install
 ok $? "exits 0"
 [ ! -s "$base/err" ]
@@ -116,14 +118,20 @@ real_file "$HOME/.config/gtk-3.0/bookmarks"
 ok $? "hands a recreated retired config file back as a real file"
 [ -z "$(g status --porcelain)" ]
 ok $? "leaves the checkout clean"
-links_to "$HOME/.gitconfig" "$repo/home/gitconfig" && [ "$(cat "$HOME/.var/backup/dotfiles/.gitconfig")" = "mine" ]
+links_to "$HOME/.curlrc" "$repo/home/curlrc" && [ "$(cat "$HOME/.var/backup/dotfiles/.curlrc")" = "mine" ]
 ok $? "backs up a real dotfile, then links"
+links_to "$HOME/.gitconfig" "$repo/home/gitconfig" && real_file "$HOME/.gitconfig.local" && absent "$HOME/.var/backup/dotfiles/.gitconfig"
+ok $? "keeps a real ~/.gitconfig as ~/.gitconfig.local, then links"
+[ "$(cd / && git config --get user.name)" = "Mine" ]
+ok $? "git still reads the user's own settings"
 [ "$(cat "$HOME/.var/backup/.config/gtk-3.0/settings.ini")" = "mine" ]
 ok $? "backs up a real config file"
 links_to "$HOME/.foreign" /elsewhere
 ok $? "leaves a link that points elsewhere alone"
 [ -d "$HOME/.screenrc" ] && [ ! -L "$HOME/.screenrc" ] && absent "$HOME/.screenrc/screenrc"
 ok $? "skips a real folder that is in the way"
+real_file "$HOME/.bashrc.local" && [ "$(cat "$HOME/.bashrc.local")" = "mine" ]
+ok $? "leaves ~/.bashrc.local alone"
 
 echo "old layout, second run"
 backups_before="$(find "$HOME/.var" -type f | wc -l)"
@@ -146,6 +154,30 @@ links_to "$HOME/.bin" "$base/own bin"
 ok $? "keeps a ~/.bin link that points somewhere else"
 
 # ---------------------------------------------------------------------------
+new_home "git settings, local file taken"
+echo "[user]" > "$HOME/.gitconfig"
+echo "[alias]" > "$HOME/.gitconfig.local"
+run_install
+[ "$(cat "$HOME/.gitconfig.local")" = "[alias]" ] && [ "$(cat "$HOME/.var/backup/dotfiles/.gitconfig")" = "[user]" ]
+ok $? "backs ~/.gitconfig up when ~/.gitconfig.local exists, and leaves that alone"
+
+new_home "git settings that include the local file"
+printf '[include]\n\tpath = ~/.gitconfig.local\n' > "$HOME/.gitconfig"
+run_install
+absent "$HOME/.gitconfig.local" && real_file "$HOME/.var/backup/dotfiles/.gitconfig"
+ok $? "backs ~/.gitconfig up when it includes ~/.gitconfig.local itself"
+
+# ---------------------------------------------------------------------------
+new_home "no bin folder"
+ln -s "$repo/bin" "$HOME/.bin"                       # left by an earlier install
+mv "$repo/bin" "$base/bin aside"
+run_install
+status=$?
+mv "$base/bin aside" "$repo/bin"
+[ "$status" -eq 0 ] && absent "$HOME/.bin"
+ok $? "without bin/ in the repo, links no ~/.bin and retires an old one"
+
+# ---------------------------------------------------------------------------
 new_home "options"
 run_install --nonsense
 status=$?
@@ -153,6 +185,49 @@ status=$?
 ok $? "rejects an unknown option with exit 2 and installs nothing"
 run_install --no-reload
 ok $? "accepts --no-reload"
+
+# ---------------------------------------------------------------------------
+new_home "migration"
+mkdir -p "$HOME/.config/autostart"
+ln -s "$repo/devilspie" "$HOME/.devilspie"           # retired rules folder, dangling
+ln -s "$repo/bin" "$HOME/.bin"
+echo "Exec=/usr/bin/devilspie" > "$HOME/.config/autostart/devilspie.desktop"
+echo "Exec=$HOME/.bin/headphones-fix" > "$HOME/.config/autostart/headphones-fix.desktop"
+echo "Exec=/usr/bin/other" > "$HOME/.config/autostart/other.desktop"
+(cd / && bash "$repo/migrate.sh" --no-reload < /dev/null > "$base/out" 2> "$base/err")
+ok $? "migrate.sh exits 0"
+absent "$HOME/.config/autostart/devilspie.desktop" && absent "$HOME/.config/autostart/headphones-fix.desktop"
+ok $? "removes the login entries of retired programs"
+real_file "$HOME/.config/autostart/other.desktop"
+ok $? "keeps other login entries"
+absent "$HOME/.devilspie" && links_to "$HOME/.bashrc" "$repo/home/bashrc"
+ok $? "then installs as usual"
+
+new_home "install without migration"
+mkdir -p "$HOME/.config/autostart"
+ln -s "$repo/devilspie" "$HOME/.devilspie"
+echo "Exec=/usr/bin/devilspie" > "$HOME/.config/autostart/devilspie.desktop"
+run_install
+real_file "$HOME/.config/autostart/devilspie.desktop"
+ok $? "install.sh alone leaves login entries alone"
+(cd / && bash "$repo/migrate.sh" --no-reload < /dev/null > "$base/out" 2> "$base/err")
+absent "$HOME/.config/autostart/devilspie.desktop"
+ok $? "migrate.sh still removes them after install.sh ran first"
+
+new_home "migration, own devilspie rules"
+mkdir -p "$HOME/.config/autostart" "$HOME/.devilspie"
+echo "Exec=/usr/bin/devilspie" > "$HOME/.config/autostart/devilspie.desktop"
+(cd / && bash "$repo/migrate.sh" --no-reload < /dev/null > "$base/out" 2> "$base/err")
+real_file "$HOME/.config/autostart/devilspie.desktop"
+ok $? "keeps the devilspie entry of somebody with rules of their own"
+
+# ---------------------------------------------------------------------------
+# Only .bashrc is linked here, so the shell below starts no ssh-agent
+new_home "local settings"
+ln -s "$repo/home/bashrc" "$HOME/.bashrc"
+echo 'echo "local settings loaded"' > "$HOME/.bashrc.local"
+bash -i -c true < /dev/null 2> /dev/null | grep -q "local settings loaded"
+ok $? "an interactive shell reads ~/.bashrc.local"
 
 # ---------------------------------------------------------------------------
 new_home "bootstrap"

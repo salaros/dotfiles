@@ -16,12 +16,14 @@ jobs:
 
       - name: Syntax-check every shell file
         run: |
-          for file in install.sh bootstrap.sh tests/install.sh tests/isolation.sh home/{bashrc,profile,exports,aliases,bash_prompt,bash_tweaks,bash_completion,bash_ssh_agent,bash_wsl} bin/*; do
+          for file in install.sh bootstrap.sh migrate.sh tests/install.sh tests/isolation.sh home/{bashrc,profile,exports,aliases,bash_prompt,bash_tweaks,bash_completion,bash_ssh_agent,bash_wsl} bin/*; do
+            # bin/ may be empty or missing; every other file must exist
+            case "$file" in bin/*) [ -e "$file" ] || continue ;; esac
             bash -n "$file" || exit 1
           done
 
       - name: ShellCheck the installer, the bootstrap script and the tests
-        run: shellcheck install.sh bootstrap.sh tests/install.sh tests/isolation.sh
+        run: shellcheck install.sh bootstrap.sh migrate.sh tests/install.sh tests/isolation.sh
 
       - name: Test the installer
         run: bash tests/install.sh
