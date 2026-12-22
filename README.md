@@ -11,7 +11,7 @@ Requires `git` and `bash`
 curl -fsSL https://raw.githubusercontent.com/salaros/dotfiles/master/bootstrap.sh | bash
 ```
 
-This clones the repo to `~/.dotfiles` and runs the installer. Running the same line again updates an existing install.
+This clones the repo to `~/.dotfiles` and runs the installer. Running the same line again updates an existing install. Open a new shell afterwards to pick up the settings.
 
 Or by hand:
 

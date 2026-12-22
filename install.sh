@@ -73,6 +73,7 @@ for dotfile in "$HOME"/.[!.]* "$HOME"/.config/*/*; do
         # The repo deleted this path, and a program that saved through the link
         # recreated it inside the checkout: hand it back as a real file
         rm -fv "$dotfile" && mv -v "$target" "$dotfile"
+        printf '%sHanded back %s: the repo deleted it. To ship it again, put it back and "git add" it%s\n' "$red" "$dotfile" "$nocolor"
     fi
 done
 for entry in headphones-fix gnome-wallpaper-changer; do
@@ -93,7 +94,12 @@ step_done
 
 # ~/.bin holds some useful executables
 printf '%s~/.bin folder for executables\n\n' "$cyan"
-link_dotfile "$repo/bin" "$HOME/.bin" "$HOME/.var/backup/dotfiles"
+if [ -L "$HOME/.bin" ] && [ "$(readlink "$HOME/.bin")" != "$repo/bin" ]; then
+    # A ~/.bin link of the user's own stays as it is
+    printf '%sKeeping %s: it already links to %s%s\n' "$red" "$HOME/.bin" "$(readlink "$HOME/.bin")" "$nocolor"
+else
+    link_dotfile "$repo/bin" "$HOME/.bin" "$HOME/.var/backup/dotfiles"
+fi
 step_done
 
 # Every file in config/<app>/ is linked into ~/.config/<app>/
@@ -109,14 +115,12 @@ for folder in "$repo"/config/*/; do
 done
 step_done
 
-# Unset what this script set
-unset -v repo arg file folder app dotfile autostart in_git entry target
-unset -f step_done link_dotfile
-
 # Reload Bash with the new settings, unless told not to, nobody is at the
 # terminal (piped install), or this runs inside an Ansible playbook
 if $reload && [ -t 0 ] && [ -z "$(find "$HOME/.ansible/tmp" -mindepth 1 -print -quit 2> /dev/null)" ]; then
     # shellcheck source=/dev/null
     source ~/.profile && echo "${yellow}Reloading the ${pink}Bash${yellow} with new settings!${nocolor}"
     exec bash
+else
+    echo "${yellow}Open a new shell to pick up the new settings.${nocolor}"
 fi
