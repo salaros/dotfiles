@@ -22,6 +22,9 @@ unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_OBJECT_DIRECTORY GIT_COMMON_DIR G
 # hooks, templates); every test below replaces this home with its own
 HOME="$base/home of setup"
 export HOME
+# A set XDG_CONFIG_HOME (GitHub's runners have one) would send git to the
+# caller's own settings folder and past the ~/.config of each test home
+unset XDG_CONFIG_HOME
 mkdir -p "$HOME"
 
 failures=0
