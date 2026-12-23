@@ -74,13 +74,16 @@ end_of_line = crlf
 indent_style = tab
 trim_trailing_whitespace = false
 
-# Whitespace is part of a patch
+# Whitespace and line endings are part of a patch
 [*.{patch,diff}]
+end_of_line = unset
 trim_trailing_whitespace = false
 insert_final_newline = unset
 
 # Generated files are left as they come
 [{*.min.js,*.min.css,*.snap,*.lock,package-lock.json,pnpm-lock.yaml}]
+charset = unset
+end_of_line = unset
 indent_style = unset
 indent_size = unset
 insert_final_newline = unset
