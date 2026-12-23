@@ -25,7 +25,7 @@ git clone https://github.com/salaros/dotfiles .dotfiles && cd .dotfiles && bash 
 | --- | --- |
 | `home/<name>` | `~/.<name>` |
 | `bin/` (if present) | `~/.bin` |
-| `config/<app>/<file>` | `~/.config/<app>/<file>` |
+| `config/<app>/<file>` | `~/.config/<app>/<file>`, or `$XDG_CONFIG_HOME/<app>/<file>` when that is set |
 | `ssh/config` | `~/.ssh/config` |
 
 To add a dotfile, put it in `home/` (or `config/<app>/`) and run `install.sh` again. Real files that are in the way are moved to `~/.var/backup`. A real `~/.gitconfig` is kept as `~/.gitconfig.local` instead, so your name, email and credentials keep working, and a real `~/.ssh/config` as `~/.ssh/config.local`, so your hosts do. Links to files the repo no longer ships are removed.

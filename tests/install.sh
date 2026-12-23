@@ -204,6 +204,28 @@ chmod 644 "$repo/ssh/config"
 [ "$status" -eq 0 ] && real_file "$HOME/.ssh/config" && absent "$HOME/.ssh/config.local" && grep -q "Skipping .*ssh/config" "$base/out"
 ok $? "skips ~/.ssh/config when ssh would refuse the shipped file"
 
+# ---------------------------------------------------------------------------
+new_home "settings folder set by XDG_CONFIG_HOME"
+xdg="$HOME/my settings"
+mkdir -p "$xdg/gtk-3.0" "$HOME/.config/gtk-3.0"
+ln -s "$repo/config/gtk-3.0/gone" "$xdg/gtk-3.0/gone"            # dangling, in the folder in use
+ln -s "$repo/config/gtk-3.0/gone" "$HOME/.config/gtk-3.0/gone"   # dangling, left by a run without it
+XDG_CONFIG_HOME="$xdg/" run_install
+links_to "$xdg/git/ignore" "$repo/config/git/ignore" && absent "$HOME/.config/git"
+ok $? "links config/<app>/<file> into \$XDG_CONFIG_HOME/<app>/ and not into ~/.config"
+absent "$xdg/gtk-3.0/gone" && absent "$HOME/.config/gtk-3.0/gone"
+ok $? "retires dangling links in both settings folders"
+echo "*.ignored-everywhere" >> "$repo/config/git/ignore"
+mkdir "$HOME/work" && git -C "$HOME/work" init -q && touch "$HOME/work/a.ignored-everywhere"
+[ -z "$(XDG_CONFIG_HOME="$xdg" git -C "$HOME/work" status --porcelain)" ]
+ok $? "git reads the global ignore list from there"
+g checkout -q -- config/git/ignore
+
+new_home "settings folder, relative XDG_CONFIG_HOME"
+XDG_CONFIG_HOME="relative/settings" run_install
+links_to "$HOME/.config/git/ignore" "$repo/config/git/ignore" && absent "/relative" && absent "$repo/relative"
+ok $? "ignores a relative XDG_CONFIG_HOME and links into ~/.config"
+
 new_home "no bin folder"
 ln -s "$repo/bin" "$HOME/.bin"                       # left by an earlier install
 mv "$repo/bin" "$base/bin aside"

@@ -2,7 +2,7 @@
 # Links this repo's dotfiles into $HOME:
 #   home/<name>          ->  ~/.<name>
 #   bin/                 ->  ~/.bin   (when the repo has a bin/ folder)
-#   config/<app>/<file>  ->  ~/.config/<app>/<file>
+#   config/<app>/<file>  ->  ~/.config/<app>/<file>, or under $XDG_CONFIG_HOME
 #   ssh/config           ->  ~/.ssh/config
 # Real files that are in the way are moved to ~/.var/backup first, except a real
 # ~/.gitconfig or ~/.ssh/config, which is kept as ~/.gitconfig.local or
@@ -37,13 +37,22 @@ link_dotfile() {
     ln -sfnv "$source" "$dotfile"
 }
 
+# Programs look for their settings in $XDG_CONFIG_HOME when it is set to an
+# absolute path, and in ~/.config otherwise
+confdir="$HOME/.config"
+[[ "${XDG_CONFIG_HOME:-}" == /* ]] && confdir="${XDG_CONFIG_HOME%/}"
+
 mkdir -pv ~/.var/backup/dotfiles ~/.local/bin
 
 # Retire links that point into this repo at something it no longer ships
 echo "Retiring links to files this repo no longer ships"
 in_git=false
 git rev-parse --is-inside-work-tree > /dev/null 2>&1 && in_git=true
-for dotfile in "$HOME"/.[!.]* "$HOME"/.config/*/* "$HOME/.ssh/config"; do
+# ~/.config is checked too when settings live elsewhere now: an earlier run
+# without XDG_CONFIG_HOME linked there
+candidates=("$HOME"/.[!.]* "$confdir"/*/* "$HOME/.ssh/config")
+[ "$confdir" = "$HOME/.config" ] || candidates+=("$HOME"/.config/*/*)
+for dotfile in "${candidates[@]}"; do
     # Only symlinks pointing into this repo are ours to touch
     [ -L "$dotfile" ] || continue
     target="$(readlink "$dotfile")"
@@ -93,16 +102,16 @@ if [ -d "$repo/bin" ]; then
     fi
 fi
 
-# Every file in config/<app>/ is linked into ~/.config/<app>/
+# Every file in config/<app>/ is linked into <settings folder>/<app>/
 echo
-echo "Linking app configs into ~/.config"
+echo "Linking app configs into $confdir"
 for folder in "$repo"/config/*/; do
     [ -d "$folder" ] || continue
     app="$(basename "$folder")"
-    mkdir -pv "$HOME/.config/$app"
+    mkdir -pv "$confdir/$app"
     for file in "$folder"*; do
         [ -e "$file" ] || continue
-        link_dotfile "$file" "$HOME/.config/$app/$(basename "$file")" "$HOME/.var/backup/.config/$app"
+        link_dotfile "$file" "$confdir/$app/$(basename "$file")" "$HOME/.var/backup/.config/$app"
     done
 done
 
