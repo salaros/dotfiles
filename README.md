@@ -26,12 +26,13 @@ git clone https://github.com/salaros/dotfiles .dotfiles && cd .dotfiles && bash 
 | `home/<name>` | `~/.<name>` |
 | `bin/` (if present) | `~/.bin` |
 | `config/<app>/<file>` | `~/.config/<app>/<file>` |
+| `ssh/config` | `~/.ssh/config` |
 
-To add a dotfile, put it in `home/` (or `config/<app>/`) and run `install.sh` again. Real files that are in the way are moved to `~/.var/backup`. A real `~/.gitconfig` is kept as `~/.gitconfig.local` instead, so your name, email and credentials keep working. Links to files the repo no longer ships are removed.
+To add a dotfile, put it in `home/` (or `config/<app>/`) and run `install.sh` again. Real files that are in the way are moved to `~/.var/backup`. A real `~/.gitconfig` is kept as `~/.gitconfig.local` instead, so your name, email and credentials keep working, and a real `~/.ssh/config` as `~/.ssh/config.local`, so your hosts do. Links to files the repo no longer ships are removed.
 
 ## Settings for one machine
 
-Put anything that belongs to one machine only, or that should stay out of git, into `~/.bashrc.local`. `~/.bashrc` reads it if it exists, after the aliases and the prompt, and the installer never touches it. Git has the same in `~/.gitconfig.local`.
+Put anything that belongs to one machine only, or that should stay out of git, into `~/.bashrc.local`. `~/.bashrc` reads it if it exists, after the aliases and the prompt, and the installer never touches it. Git has the same in `~/.gitconfig.local`, and ssh in `~/.ssh/config.local`.
 
 ## Coming from the old layout
 

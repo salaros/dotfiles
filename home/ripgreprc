@@ -1,0 +1,8 @@
+# One option per line. Read through RIPGREP_CONFIG_PATH, set in ~/.exports
+
+# Ignore case unless the pattern has a capital letter
+--smart-case
+
+# Search hidden files and folders too, except git's own
+--hidden
+--glob=!.git/

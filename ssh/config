@@ -1,0 +1,11 @@
+# Hosts, identities and anything else of yours go into ~/.ssh/config.local.
+# It is read first, and ssh keeps the first value it finds for each setting,
+# so yours win over the defaults below.
+Include config.local
+
+Host *
+    # Load a key into the agent the first time it is used
+    AddKeysToAgent yes
+    # Notice a dead connection, and keep idle ones open through routers
+    ServerAliveInterval 60
+    ServerAliveCountMax 3

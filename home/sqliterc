@@ -1,0 +1,5 @@
+-- Read by every sqlite3 shell that is not started with -init, scripts
+-- included: a script that parses the output should set its own .mode
+.headers on
+.mode column
+.nullvalue (null)
