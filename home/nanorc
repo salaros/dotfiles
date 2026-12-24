@@ -1,0 +1,18 @@
+# Indentation: keep the indent of the previous line, show tabs four wide.
+# Tabs are not turned into spaces, since Makefiles and Go need real ones.
+set autoindent
+set tabsize 4
+
+# Line numbers in the margin and the cursor position in the status bar
+set linenumbers
+set constantshow
+
+# Wrap long lines on screen only, never in the file
+set softwrap
+
+# Home jumps to the first non-blank character, then to the line start
+set smarthome
+
+# Remember search strings and the cursor position of each file
+set historylog
+set positionlog

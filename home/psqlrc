@@ -1,0 +1,24 @@
+-- Read by every psql that is not started with -X, scripts included:
+-- a script that parses psql's output should pass -X
+\set QUIET 1
+
+-- Show NULL as a word instead of nothing, and switch to one column per line
+-- when a row is wider than the screen
+\pset null '(null)'
+\x auto
+
+-- One history file per database, without repeated lines
+\set HISTFILE ~/.psql_history- :DBNAME
+\set HISTCONTROL ignoredups
+\set HISTSIZE 10000
+
+-- Complete keywords in upper case
+\set COMP_KEYWORD_CASE upper
+
+-- In a transaction, a typo does not throw the whole transaction away
+\set ON_ERROR_ROLLBACK interactive
+
+-- Show how long each statement took
+\timing on
+
+\unset QUIET

@@ -1,6 +1,5 @@
 [core]
-        # Use custom `.gitignore` and `.gitattributes`
-        excludesfile = ~/.gitignore
+        # The global ignore list is ~/.config/git/ignore (or under $XDG_CONFIG_HOME), which git reads on its own
         attributesfile = ~/.gitattributes
 
         editor = nano

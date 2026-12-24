@@ -2,9 +2,11 @@
 # Links this repo's dotfiles into $HOME:
 #   home/<name>          ->  ~/.<name>
 #   bin/                 ->  ~/.bin   (when the repo has a bin/ folder)
-#   config/<app>/<file>  ->  ~/.config/<app>/<file>
+#   config/<app>/<file>  ->  ~/.config/<app>/<file>, or under $XDG_CONFIG_HOME
+#   ssh/config           ->  ~/.ssh/config
 # Real files that are in the way are moved to ~/.var/backup first, except a real
-# ~/.gitconfig, which is kept as ~/.gitconfig.local when that is free.
+# ~/.gitconfig or ~/.ssh/config, which is kept as ~/.gitconfig.local or
+# ~/.ssh/config.local when that name is free.
 #
 # Usage: bash install.sh [--no-reload]
 #   --no-reload   do not replace the current shell with a fresh one at the end
@@ -35,13 +37,22 @@ link_dotfile() {
     ln -sfnv "$source" "$dotfile"
 }
 
+# Programs look for their settings in $XDG_CONFIG_HOME when it is set to an
+# absolute path, and in ~/.config otherwise
+confdir="$HOME/.config"
+[[ "${XDG_CONFIG_HOME:-}" == /* ]] && confdir="${XDG_CONFIG_HOME%/}"
+
 mkdir -pv ~/.var/backup/dotfiles ~/.local/bin
 
 # Retire links that point into this repo at something it no longer ships
 echo "Retiring links to files this repo no longer ships"
 in_git=false
 git rev-parse --is-inside-work-tree > /dev/null 2>&1 && in_git=true
-for dotfile in "$HOME"/.[!.]* "$HOME"/.config/*/*; do
+# ~/.config is checked too when settings live elsewhere now: an earlier run
+# without XDG_CONFIG_HOME linked there
+candidates=("$HOME"/.[!.]* "$confdir"/*/* "$HOME/.ssh/config")
+[ "$confdir" = "$HOME/.config" ] || candidates+=("$HOME"/.config/*/*)
+for dotfile in "${candidates[@]}"; do
     # Only symlinks pointing into this repo are ours to touch
     [ -L "$dotfile" ] || continue
     target="$(readlink "$dotfile")"
@@ -91,18 +102,40 @@ if [ -d "$repo/bin" ]; then
     fi
 fi
 
-# Every file in config/<app>/ is linked into ~/.config/<app>/
+# Every file in config/<app>/ is linked into <settings folder>/<app>/
 echo
-echo "Linking app configs into ~/.config"
+echo "Linking app configs into $confdir"
 for folder in "$repo"/config/*/; do
     [ -d "$folder" ] || continue
     app="$(basename "$folder")"
-    mkdir -pv "$HOME/.config/$app"
+    mkdir -pv "$confdir/$app"
     for file in "$folder"*; do
         [ -e "$file" ] || continue
-        link_dotfile "$file" "$HOME/.config/$app/$(basename "$file")" "$HOME/.var/backup/.config/$app"
+        link_dotfile "$file" "$confdir/$app/$(basename "$file")" "$HOME/.var/backup/.config/$app"
     done
 done
+
+# ssh/config is linked as ~/.ssh/config. A real one holds the user's hosts, and
+# the shipped one reads ~/.ssh/config.local first: keep theirs there, under the
+# same conditions as the git settings above. ssh refuses a config file that
+# others can write to, which is how a checkout on a Windows drive looks.
+if [ -f "$repo/ssh/config" ]; then
+    echo
+    echo "Linking ~/.ssh/config"
+    sshconfig="$HOME/.ssh/config"
+    if [ -n "$(find "$repo/ssh/config" -perm /022)" ]; then
+        echo "Skipping $sshconfig: others can write to $repo/ssh/config, so ssh would refuse it (chmod go-w fixes that)"
+    else
+        [ -d "$HOME/.ssh" ] || mkdir -v -m 700 "$HOME/.ssh"
+        if [ -f "$sshconfig" ] && [ ! -L "$sshconfig" ] \
+            && [ ! -e "$sshconfig.local" ] && [ ! -L "$sshconfig.local" ] \
+            && ! grep -qF "config.local" "$sshconfig"; then
+            mv -v "$sshconfig" "$sshconfig.local" \
+                && echo "Kept your ssh settings as $sshconfig.local: they override the ones from this repo"
+        fi
+        link_dotfile "$repo/ssh/config" "$sshconfig" "$HOME/.var/backup/.ssh"
+    fi
+fi
 
 # Reload Bash with the new settings, unless told not to, nobody is at the
 # terminal (piped install), or this runs inside an Ansible playbook
