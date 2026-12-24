@@ -19,7 +19,10 @@ step() {
 # Scripts that are run, and the files in home/ that a shell sources
 scripts=(install.sh bootstrap.sh migrate.sh tests/*.sh)
 sourced=(home/bash* home/profile home/exports home/aliases)
-[ -d bin ] && scripts+=(bin/*)
+# bin/ may be missing or empty, and only the files in it are scripts
+for file in bin/*; do
+    [ -f "$file" ] && scripts+=("$file")
+done
 
 syntax() {
     local file status=0

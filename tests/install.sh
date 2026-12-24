@@ -12,9 +12,10 @@
 # steer git or the installer. Git hooks and "git rebase --exec" export GIT_DIR
 # and its relatives, which override "git -C" and would land the scratch commits
 # below in the real repository; GitHub's runners set XDG_CONFIG_HOME, which
-# sends git past the ~/.config of each test home.
-if [ -z "${DOTFILES_TESTS_CLEAN_ENV:-}" ]; then
-    exec env -i DOTFILES_TESTS_CLEAN_ENV=1 PATH="$PATH" TERM="${TERM:-dumb}" bash "$0" "$@"
+# sends git past the ~/.config of each test home. The second start is marked
+# by an argument and not by a variable, which a caller could have exported.
+if [ "${1:-}" != "--clean-environment" ]; then
+    exec env -i PATH="$PATH" TERM="${TERM:-dumb}" bash "$0" --clean-environment
 fi
 
 root="$(cd "$(dirname "$0")/.." && pwd)" || exit 1
