@@ -2,8 +2,9 @@
 # Checks that tests/install.sh stays inside its temporary folder even when the
 # caller's git setup is hostile: it runs the installer tests the way a git hook
 # would, with git pointed at another repository and at a home whose git config
-# makes every commit fail. It does so once with the variables a hook sets, and
-# once for each git variable on its own.
+# makes every commit fail. It does so once with the variables a hook sets, once
+# for each git variable on its own, and once with XDG_CONFIG_HOME pointing at a
+# settings folder that breaks commits too.
 #
 # Usage: bash tests/isolation.sh
 
@@ -65,6 +66,9 @@ new_decoy
 hostile="$base/hostile home"
 mkdir -p "$hostile"
 printf '[commit]\n\tgpgsign = true\n[user]\n\tsigningkey = NOSUCHKEY\n' > "$hostile/.gitconfig"
+# The same settings where git looks when XDG_CONFIG_HOME is set
+mkdir -p "$hostile/settings/git"
+cp "$hostile/.gitconfig" "$hostile/settings/git/config"
 
 echo "hostile git setup"
 
@@ -104,6 +108,7 @@ hook_run "GIT_INDEX_FILE" "GIT_INDEX_FILE=$decoy/.git/index"
 hook_run "GIT_OBJECT_DIRECTORY" "GIT_OBJECT_DIRECTORY=$decoy/.git/objects"
 hook_run "GIT_COMMON_DIR" "GIT_COMMON_DIR=$decoy/.git"
 hook_run "GIT_PREFIX" "GIT_PREFIX=sub/"
+hook_run "XDG_CONFIG_HOME" "XDG_CONFIG_HOME=$hostile/settings"
 
 # gpg may leave a folder of its own there, so only links count
 if [ "$(find "$hostile" -type l | wc -l)" -eq 0 ]; then

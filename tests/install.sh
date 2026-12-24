@@ -8,23 +8,23 @@
 # test is exactly what is meant, so the warning about it does not apply.
 # shellcheck disable=SC2319
 
+# Start again with an empty environment, so nothing the caller exported can
+# steer git or the installer. Git hooks and "git rebase --exec" export GIT_DIR
+# and its relatives, which override "git -C" and would land the scratch commits
+# below in the real repository; GitHub's runners set XDG_CONFIG_HOME, which
+# sends git past the ~/.config of each test home.
+if [ -z "${DOTFILES_TESTS_CLEAN_ENV:-}" ]; then
+    exec env -i DOTFILES_TESTS_CLEAN_ENV=1 PATH="$PATH" TERM="${TERM:-dumb}" bash "$0" "$@"
+fi
+
 root="$(cd "$(dirname "$0")/.." && pwd)" || exit 1
 base="$(mktemp -d)" || exit 1
 trap 'rm -rf "$base"' EXIT
 
-unset DOTFILES_DIR DOTFILES_REPO
-
-# Git hooks and "git rebase --exec" export these, and they override "git -C":
-# without this the scratch commits below would land in the real repository
-unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_OBJECT_DIRECTORY GIT_COMMON_DIR GIT_PREFIX
-
-# From here on git must not read the caller's own ~/.gitconfig (commit signing,
-# hooks, templates); every test below replaces this home with its own
+# Git must not read the caller's own ~/.gitconfig either (commit signing, hooks,
+# templates); every test below replaces this home with its own
 HOME="$base/home of setup"
 export HOME
-# A set XDG_CONFIG_HOME (GitHub's runners have one) would send git to the
-# caller's own settings folder and past the ~/.config of each test home
-unset XDG_CONFIG_HOME
 mkdir -p "$HOME"
 
 failures=0
