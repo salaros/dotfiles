@@ -34,6 +34,10 @@ To add a dotfile, put it in `home/` (or `config/<app>/`) and run `install.sh` ag
 
 Put anything that belongs to one machine only, or that should stay out of git, into `~/.bashrc.local`. `~/.bashrc` reads it if it exists, after the aliases and the prompt, and the installer never touches it. Git has the same in `~/.gitconfig.local`, and ssh in `~/.ssh/config.local`.
 
+## Checks
+
+`bash tests/check.sh` runs what CI runs: a syntax check of every shell file, ShellCheck, the installer tests and a test that those tests stay inside their temporary folder. It needs Linux and ShellCheck. [CODING_STANDARDS.md](CODING_STANDARDS.md) holds the rules a change is reviewed against.
+
 ## Coming from the old layout
 
 A machine that used this repo before the `home/` layout runs `bash migrate.sh` once instead of `install.sh`. It removes the login entries of programs the repo no longer ships, then installs as usual.
